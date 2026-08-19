@@ -1,0 +1,37 @@
+{
+  "dataset": "flower-meaning-knowledge",
+  "version": "0.1",
+  "generated_at": "2026-08-19",
+  "primary_store": "flower_meanings.sqlite",
+  "counts": {
+    "source": 33,
+    "color": 16,
+    "flower": 67,
+    "meaning_claim": 150,
+    "risk_rule": 21,
+    "combination_meaning": 10
+  },
+  "files": [
+    {
+      "name": "flower_meanings.sqlite",
+      "role": "runtime database",
+      "sha256": "2C70A295A8A701FEDA983B848C6143662CC067CE30C4E294BA7E8E262854CB5D"
+    },
+    {
+      "name": "flower_meanings.jsonl",
+      "role": "portable source records",
+      "sha256": "60FA0628B77B4C5BE1CEC6C628DFA1A095D3A46EF783E98832D039404929B3FE"
+    },
+    {
+      "name": "flower_meanings.md",
+      "role": "human-readable research report",
+      "sha256": "58AE7A2AF4FF7502A7275C39BE35B8DB0E8478AE00FF33A153608B561CF24637"
+    },
+    {
+      "name": "README.md",
+      "role": "dataset release note",
+      "sha256": "6439908DB9EAB792E1B6A1392106F92FCB93604E2316968B075A23EBB1D7C76D"
+    }
+  ]
+}
+
