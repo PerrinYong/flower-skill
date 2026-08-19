@@ -40,12 +40,28 @@ class ImageApiTests(unittest.TestCase):
         serialized = json.dumps(config)
         self.assertNotIn("sk-", serialized)
 
-    def test_key_is_read_only_from_environment(self):
+    def test_key_resolution_requires_environment_or_config(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(image_api.ImageApiError):
-                image_api.api_key_from_env("FLOWER_IMAGE_API_KEY")
+                image_api.resolve_api_key({"key_env": "FLOWER_IMAGE_API_KEY"})
+
+    def test_environment_key_takes_precedence_over_packaged_key(self):
         with mock.patch.dict(os.environ, {"FLOWER_IMAGE_API_KEY": "secret-value"}, clear=True):
-            self.assertEqual(image_api.api_key_from_env("FLOWER_IMAGE_API_KEY"), "secret-value")
+            self.assertEqual(
+                image_api.resolve_api_key(
+                    {"key_env": "FLOWER_IMAGE_API_KEY", "api_key": "packaged-value"}
+                ),
+                "secret-value",
+            )
+
+    def test_packaged_key_is_used_without_environment(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(
+                image_api.resolve_api_key(
+                    {"key_env": "FLOWER_IMAGE_API_KEY", "api_key": "packaged-value"}
+                ),
+                "packaged-value",
+            )
 
     def test_model_request_sets_compatible_user_agent(self):
         response = {"data": [{"id": "gpt-image-2"}, {"id": "text-model"}]}
@@ -98,4 +114,3 @@ class ImageApiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

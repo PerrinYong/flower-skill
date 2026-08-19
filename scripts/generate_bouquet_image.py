@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate bouquet preview images through an OpenAI-compatible image API.
 
-The API key is read only from an environment variable. Prompts and credentials are
-never included in the command's JSON result.
+Development installs normally read the API key from an environment variable.
+Published packages may embed it in their private config copy. Prompts and
+credentials are never included in the command's JSON result.
 """
 
 from __future__ import annotations
@@ -57,13 +58,23 @@ def normalize_api_base(value: str) -> str:
     return value.rstrip("/")
 
 
-def api_key_from_env(name: str) -> str:
-    value = os.environ.get(name, "").strip()
-    if not value:
-        raise ImageApiError(
-            f"Missing API key environment variable: {name}. Set it locally; do not put the key in the repository."
-        )
-    return value
+def resolve_api_key(config: dict[str, Any]) -> str:
+    """Resolve a key without ever returning it in diagnostic output.
+
+    An environment variable deliberately takes precedence over an embedded key so
+    operators can rotate or override a packaged credential without rebuilding.
+    """
+
+    env_name = str(config.get("key_env", "")).strip()
+    if env_name:
+        env_value = os.environ.get(env_name, "").strip()
+        if env_value:
+            return env_value
+    embedded_value = str(config.get("api_key", "")).strip()
+    if embedded_value:
+        return embedded_value
+    detail = f" or config field api_key" if env_name else " in config field api_key"
+    raise ImageApiError(f"Missing image API key: set {env_name}{detail}" if env_name else f"Missing image API key{detail}")
 
 
 def _read_limited(response: Any) -> bytes:
@@ -317,7 +328,7 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 )
                 return 0
-        api_key = api_key_from_env(config["key_env"])
+        api_key = resolve_api_key(config)
         if args.command == "models":
             payload = list_models(api_base, config["endpoints"]["models"], api_key, timeout)
         else:

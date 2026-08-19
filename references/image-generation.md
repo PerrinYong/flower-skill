@@ -9,7 +9,7 @@
 1. 已确定一个首选花束；
 2. 主花、配花方向、颜色、体量、轮廓和包装已经明确；
 3. 每个最终花材已经过风险规则检查；
-4. `FLOWER_IMAGE_API_KEY` 已在本地环境中配置。
+4. 图像 API Key 可用：优先使用 `FLOWER_IMAGE_API_KEY` 环境变量，否则使用发布制品 `config/image-api.json` 中的 `api_key`。
 
 普通花语查询、文化解释、选项比较或信息不足时不生成图片。
 
@@ -64,9 +64,18 @@ python scripts/generate_bouquet_image.py generate --prompt-stdin --out output/im
 
 无论成功或失败，都不得在日志、错误消息或用户回复中输出 API Key。
 
+## 密钥来源
+
+源码仓库的 `config/image-api.json` 不保存密钥。`package.bat` 构建发布包时，会把 Key 仅写入 ZIP 内的配置副本。运行时解析顺序为：
+
+1. `FLOWER_IMAGE_API_KEY` 环境变量；
+2. `config/image-api.json` 的 `api_key` 字段；
+3. 两者都不存在时停止生图并保留文字推荐。
+
+环境变量优先，便于在不重打包的情况下轮换或临时覆盖制品中的 Key。不要在对话、命令行参数或普通日志中传递 Key。
+
 ## 展示
 
 文字推荐在前，图片在后。使用生成文件的绝对路径渲染，并附一句：
 
 > 效果图仅展示花材、配色与构图方向，最终实物以花店当日花材和制作为准。
-

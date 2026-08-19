@@ -44,11 +44,13 @@ flower-skill/
 ├── scripts/
 │   ├── flower_data.py               查询、风险匹配与校验
 │   ├── build_database.py            从 JSONL 重建 SQLite
-│   └── generate_bouquet_image.py    调用图像 API 生成效果图
+│   ├── generate_bouquet_image.py    调用图像 API 生成效果图
+│   └── package_skill.py              构建含运行配置的发布 ZIP
 ├── config/image-api.json            无密钥的图像 API 配置
 ├── references/                      决策、工具和数据模型文档
 ├── tests/                            标准库回归测试
-└── agents/openai.yaml               Skill UI 元数据
+├── agents/openai.yaml               Skill UI 元数据
+└── package.bat                      Windows 一键打包入口
 ```
 
 ## 快速验证
@@ -99,6 +101,26 @@ python scripts/generate_bouquet_image.py generate --prompt-file bouquet-prompt.t
 
 Skill 在完整推荐后内部生成 prompt，并通过标准输入调用工具。正常回复不展示该 prompt。每次推荐最多调用一次实际生图，避免意外重复计费。
 
+## 构建发布包
+
+Windows 下直接运行：
+
+```powershell
+.\package.bat
+```
+
+脚本会隐藏读取 API Key，并生成 `dist/flower-skill-0.1.0.zip`。ZIP 根目录就是 Skill 根目录，包含 `SKILL.md`、运行时脚本、数据、参考文档和已写入 Key 的 `config/image-api.json`；测试、缓存、输出图片和 Git 文件不会进入制品。源码配置始终不被改写。
+
+自动化环境可预先设置 `FLOWER_IMAGE_API_KEY`，也可用 `--key-file` 从独立文本文件读取。不要把 Key 作为命令行参数：
+
+```powershell
+$env:FLOWER_IMAGE_API_KEY = "your-key"
+.\package.bat --version 0.1.0 --force
+Remove-Item Env:FLOWER_IMAGE_API_KEY
+```
+
+上传前详见 [发布与打包](references/packaging.md)。制品内含明文凭据，必须按密钥管理，不应提交 Git、发送到公开网盘或发布到允许任意下载附件的公开页面。
+
 ## 查询示例
 
 查询中国现代语境中的粉色玫瑰：
@@ -119,7 +141,7 @@ python scripts/flower_data.py risks --regions CN --context-json '{"flower_id":"c
 python scripts/flower_data.py combinations --region CN --component 牡丹 --with-sources
 ```
 
-详细用法见 [工具参考](references/tool-reference.md)、[图像生成](references/image-generation.md) 和 [数据模型](references/data-model.md)。
+详细用法见 [工具参考](references/tool-reference.md)、[图像生成](references/image-generation.md)、[发布与打包](references/packaging.md) 和 [数据模型](references/data-model.md)。
 
 ## 数据边界
 
