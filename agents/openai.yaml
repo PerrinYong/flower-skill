@@ -1,0 +1,4 @@
+interface:
+  display_name: "选花"
+  short_description: "根据关系、心意、审美与现实约束，推荐真正合适的花礼"
+  default_prompt: "使用 $flower-skill，根据关系、心意和偏好帮我选一束合适的花。"
