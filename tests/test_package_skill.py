@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import sys
@@ -36,6 +38,24 @@ class PackageSkillTests(unittest.TestCase):
             self.assertEqual(manifest["entrypoint"], "SKILL.md")
             self.assertEqual(manifest["image_api"]["credential"], "embedded")
 
+    def test_package_without_key_requires_user_configuration(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "flower-skill-no-key.zip"
+            result = package_skill.build_package(api_key=None, output=output)
+
+            self.assertTrue(result["ok"])
+            self.assertFalse(result["contains_embedded_api_key"])
+            self.assertEqual(result["image_generation"], "requires-user-configuration")
+            with zipfile.ZipFile(output) as archive:
+                config = json.loads(archive.read("config/image-api.json"))
+                manifest = json.loads(archive.read("package-manifest.json"))
+
+            self.assertNotIn("api_key", config)
+            self.assertEqual(manifest["image_api"]["credential"], "user-configured")
+            self.assertEqual(
+                manifest["image_api"]["missing_behavior"], "skip-image-generation"
+            )
+
     def test_source_config_is_never_modified(self):
         source = ROOT / "config" / "image-api.json"
         before = source.read_bytes()
@@ -62,6 +82,30 @@ class PackageSkillTests(unittest.TestCase):
                 ),
                 "environment-key",
             )
+
+    def test_without_key_mode_does_not_request_a_credential(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "flower-skill-no-key.zip"
+            stdout = io.StringIO()
+            with mock.patch.dict(
+                os.environ, {"FLOWER_IMAGE_API_KEY": "must-not-be-packaged"}, clear=True
+            ), mock.patch.object(
+                package_skill, "resolve_packaging_key"
+            ) as resolver, contextlib.redirect_stdout(stdout):
+                exit_code = package_skill.main(
+                    ["--without-api-key", "--output", str(output)]
+                )
+            self.assertEqual(exit_code, 0)
+            self.assertTrue(output.exists())
+            resolver.assert_not_called()
+            with zipfile.ZipFile(output) as archive:
+                config = json.loads(archive.read("config/image-api.json"))
+                leaked = any(
+                    b"must-not-be-packaged" in archive.read(name)
+                    for name in archive.namelist()
+                )
+            self.assertNotIn("api_key", config)
+            self.assertFalse(leaked)
 
 
 if __name__ == "__main__":

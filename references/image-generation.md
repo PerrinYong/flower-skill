@@ -9,9 +9,19 @@
 1. 已确定一个首选花束；
 2. 主花、配花方向、颜色、体量、轮廓和包装已经明确；
 3. 每个最终花材已经过风险规则检查；
-4. 图像 API Key 可用：优先使用 `FLOWER_IMAGE_API_KEY` 环境变量，否则使用发布制品 `config/image-api.json` 中的 `api_key`。
+4. `python scripts/generate_bouquet_image.py status` 返回 `image_generation_available=true`。
 
 普通花语查询、文化解释、选项比较或信息不足时不生成图片。
+
+## 凭据检查
+
+在组织图像 prompt 之前运行：
+
+```bash
+python scripts/generate_bouquet_image.py status
+```
+
+若返回 `image_generation_available=false`，不要生成 prompt，也不要调用图像 API。正常交付文字推荐，并用一句话说明用户配置 `FLOWER_IMAGE_API_KEY` 后可启用效果图。缺少图像凭据是可选能力未启用，不是推荐任务失败。
 
 ## 隐藏 prompt
 
@@ -66,11 +76,11 @@ python scripts/generate_bouquet_image.py generate --prompt-stdin --out output/im
 
 ## 密钥来源
 
-源码仓库的 `config/image-api.json` 不保存密钥。`package.bat` 构建发布包时，会把 Key 仅写入 ZIP 内的配置副本。运行时解析顺序为：
+源码仓库的 `config/image-api.json` 不保存密钥。发布包有两种模式：默认包把 Key 仅写入 ZIP 内的配置副本；`--without-api-key` 包不含 Key，由用户自行配置。运行时解析顺序为：
 
 1. `FLOWER_IMAGE_API_KEY` 环境变量；
 2. `config/image-api.json` 的 `api_key` 字段；
-3. 两者都不存在时停止生图并保留文字推荐。
+3. 两者都不存在时跳过生图并保留完整文字推荐。
 
 环境变量优先，便于在不重打包的情况下轮换或临时覆盖制品中的 Key。不要在对话、命令行参数或普通日志中传递 Key。
 

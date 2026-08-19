@@ -1,4 +1,6 @@
 import base64
+import contextlib
+import io
 import json
 import os
 import sys
@@ -62,6 +64,30 @@ class ImageApiTests(unittest.TestCase):
                 ),
                 "packaged-value",
             )
+
+    def test_credential_status_reports_optional_image_generation(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            status = image_api.credential_status({"key_env": "FLOWER_IMAGE_API_KEY"})
+        self.assertTrue(status["ok"])
+        self.assertFalse(status["image_generation_available"])
+        self.assertEqual(status["credential_source"], "none")
+
+    def test_generate_without_key_is_skipped_without_network_request(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "bouquet.png"
+            stdout = io.StringIO()
+            with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(
+                image_api, "request_json"
+            ) as request, contextlib.redirect_stdout(stdout):
+                exit_code = image_api.main(
+                    ["generate", "--prompt", "bouquet prompt", "--out", str(output)]
+                )
+            payload = json.loads(stdout.getvalue())
+        self.assertEqual(exit_code, 0)
+        self.assertTrue(payload["skipped"])
+        self.assertEqual(payload["reason"], "image_api_key_not_configured")
+        self.assertFalse(output.exists())
+        request.assert_not_called()
 
     def test_model_request_sets_compatible_user_agent(self):
         response = {"data": [{"id": "gpt-image-2"}, {"id": "text-model"}]}

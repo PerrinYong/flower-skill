@@ -90,6 +90,7 @@ export FLOWER_IMAGE_API_KEY="your-key"
 验证鉴权和模型：
 
 ```bash
+python scripts/generate_bouquet_image.py status
 python scripts/generate_bouquet_image.py models
 ```
 
@@ -99,17 +100,29 @@ python scripts/generate_bouquet_image.py models
 python scripts/generate_bouquet_image.py generate --prompt-file bouquet-prompt.txt --out output/imagegen/bouquet.png
 ```
 
-Skill 在完整推荐后内部生成 prompt，并通过标准输入调用工具。正常回复不展示该 prompt。每次推荐最多调用一次实际生图，避免意外重复计费。
+Skill 在完整推荐后先检查凭据。未配置 Key 时正常输出全部文字推荐并跳过生图；已配置时才内部生成 prompt，并通过标准输入调用工具。正常回复不展示该 prompt。每次推荐最多调用一次实际生图，避免意外重复计费。
 
 ## 构建发布包
 
-Windows 下直接运行：
+Windows 下支持两种制品模式。
+
+不带 API Key，适合公开发布到 Skill 平台，由使用者自行配置：
+
+```powershell
+.\package.bat --without-api-key
+```
+
+输出 `dist/flower-skill-0.1.0-no-key.zip`。制品不包含 `api_key`；用户未配置 `FLOWER_IMAGE_API_KEY` 时，Skill 省略效果图步骤，不影响选花推荐。
+
+内置 API Key，适合受控分发：
 
 ```powershell
 .\package.bat
 ```
 
-脚本会隐藏读取 API Key，并生成 `dist/flower-skill-0.1.0.zip`。ZIP 根目录就是 Skill 根目录，包含 `SKILL.md`、运行时脚本、数据、参考文档和已写入 Key 的 `config/image-api.json`；测试、缓存、输出图片和 Git 文件不会进入制品。源码配置始终不被改写。
+脚本会隐藏读取 API Key，并生成 `dist/flower-skill-0.1.0.zip`。Key 仅写入 ZIP 内的 `config/image-api.json` 副本。
+
+两种 ZIP 的根目录都是 Skill 根目录，包含 `SKILL.md`、运行时脚本、数据、配置和参考文档；测试、缓存、输出图片和 Git 文件不会进入制品。源码配置始终不被改写。
 
 自动化环境可预先设置 `FLOWER_IMAGE_API_KEY`，也可用 `--key-file` 从独立文本文件读取。不要把 Key 作为命令行参数：
 
@@ -119,7 +132,7 @@ $env:FLOWER_IMAGE_API_KEY = "your-key"
 Remove-Item Env:FLOWER_IMAGE_API_KEY
 ```
 
-上传前详见 [发布与打包](references/packaging.md)。制品内含明文凭据，必须按密钥管理，不应提交 Git、发送到公开网盘或发布到允许任意下载附件的公开页面。
+上传前详见 [发布与打包](references/packaging.md)。带 Key 制品含明文凭据，必须按密钥管理；公开市场优先使用 `--without-api-key` 制品。
 
 ## 查询示例
 

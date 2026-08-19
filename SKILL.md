@@ -133,14 +133,14 @@ python scripts/flower_data.py risks --regions CN --context-json '{"flower_id":"l
 - **为什么适合**：对应关系、心意、审美和文化语境；
 - **风险与边界**：只说明实际命中的风险、冲突或不确定性；
 - **给花店的话**：可复制的下单描述，要求确认实时库存、价格、学名或安全信息。
-- **效果图**：与最终推荐一致的写实花束参考图。
+- **效果图**：图像凭据已配置时，提供与最终推荐一致的写实花束参考图。
 
 不要虚构实时价格、库存、花期或配送能力。用户只问花语或比较时，按问题规模缩短回答；卡片文案、JSON 或更多方案仅在需要时提供。
 
 ## 生成效果图
 
-完成推荐并通过风险检查后，读取 [references/image-generation.md](references/image-generation.md)，在内部生成图像 prompt，然后调用 `scripts/generate_bouquet_image.py` 的 `generate` 命令。不要在正常回复中展示 prompt。
+完成推荐并通过风险检查后，读取 [references/image-generation.md](references/image-generation.md)，先调用 `scripts/generate_bouquet_image.py status` 检查图像凭据。只有 `image_generation_available=true` 时，才在内部生成图像 prompt 并调用 `generate` 命令。不要在正常回复中展示 prompt。
 
 每次推荐最多发起一次实际生成请求。成功后将本地绝对路径作为图片展示给用户，并说明图片是花束方向参考、实物取决于花材状态和花艺师制作。图片必须与推荐中的花材、配色、体量、包装和表达强度一致，不得擅自加入红玫瑰、百合或其他会改变含义和风险的主花。
 
-图像功能优先从 `FLOWER_IMAGE_API_KEY` 环境变量读取密钥；发布制品未设置该变量时，从 `config/image-api.json` 的 `api_key` 字段读取。若两者都未配置或调用失败，仍然正常交付文字推荐，简短说明图片暂未生成；不要要求用户在对话中粘贴密钥，也不要自动重试付费请求。不得在回复、日志或错误信息中输出密钥。
+图像功能优先从 `FLOWER_IMAGE_API_KEY` 环境变量读取密钥；带 Key 的发布制品未设置该变量时，从 `config/image-api.json` 的 `api_key` 字段读取。若 `status` 显示未配置，省略图像 prompt 和生成步骤，正常交付全部文字推荐，并简短说明配置图像凭据后可生成效果图。不要要求用户在对话中粘贴密钥，不要把缺少可选凭据当作任务失败，也不要自动重试付费请求。不得在回复、日志或错误信息中输出密钥。

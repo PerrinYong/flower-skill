@@ -58,23 +58,38 @@ def normalize_api_base(value: str) -> str:
     return value.rstrip("/")
 
 
-def resolve_api_key(config: dict[str, Any]) -> str:
-    """Resolve a key without ever returning it in diagnostic output.
-
-    An environment variable deliberately takes precedence over an embedded key so
-    operators can rotate or override a packaged credential without rebuilding.
-    """
+def configured_api_key(config: dict[str, Any]) -> tuple[str | None, str]:
+    """Return a configured key and its safe source label, if available."""
 
     env_name = str(config.get("key_env", "")).strip()
     if env_name:
         env_value = os.environ.get(env_name, "").strip()
         if env_value:
-            return env_value
+            return env_value, "environment"
     embedded_value = str(config.get("api_key", "")).strip()
     if embedded_value:
-        return embedded_value
+        return embedded_value, "config"
+    return None, "none"
+
+
+def resolve_api_key(config: dict[str, Any]) -> str:
+    """Resolve a required key without ever returning it in diagnostics."""
+
+    value, _source = configured_api_key(config)
+    if value:
+        return value
+    env_name = str(config.get("key_env", "")).strip()
     detail = f" or config field api_key" if env_name else " in config field api_key"
     raise ImageApiError(f"Missing image API key: set {env_name}{detail}" if env_name else f"Missing image API key{detail}")
+
+
+def credential_status(config: dict[str, Any]) -> dict[str, Any]:
+    _value, source = configured_api_key(config)
+    return {
+        "ok": True,
+        "image_generation_available": source != "none",
+        "credential_source": source,
+    }
 
 
 def _read_limited(response: Any) -> bytes:
@@ -283,6 +298,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--timeout", type=int, help="Request timeout in seconds")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    subparsers.add_parser("status", help="Check whether image generation credentials are configured")
     subparsers.add_parser("models", help="Verify authentication and list image models")
 
     generate = subparsers.add_parser("generate", help="Generate one bouquet preview image")
@@ -308,6 +324,9 @@ def main(argv: list[str] | None = None) -> int:
         api_base = normalize_api_base(args.api_base or config["api_base"])
         model = args.model or config["model"]
         timeout = args.timeout or int(config["defaults"]["timeout_seconds"])
+        if args.command == "status":
+            emit(credential_status(config))
+            return 0
         if args.command == "generate":
             prompt = read_prompt(args)
             size = args.size or config["defaults"]["size"]
@@ -328,7 +347,19 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 )
                 return 0
-        api_key = resolve_api_key(config)
+        api_key, _credential_source = configured_api_key(config)
+        if args.command == "generate" and api_key is None:
+            emit(
+                {
+                    "ok": True,
+                    "skipped": True,
+                    "reason": "image_api_key_not_configured",
+                    "image_generation_available": False,
+                }
+            )
+            return 0
+        if api_key is None:
+            api_key = resolve_api_key(config)
         if args.command == "models":
             payload = list_models(api_base, config["endpoints"]["models"], api_key, timeout)
         else:

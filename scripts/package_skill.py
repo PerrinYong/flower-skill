@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build a portable flower-skill ZIP with an embedded image API key.
+"""Build a portable flower-skill ZIP with optional embedded credentials.
 
-The repository config remains secret-free. This builder injects the credential
-only into config/image-api.json inside the final artifact.
+The repository config remains secret-free. The default mode injects a credential
+only into the final artifact; --without-api-key builds a user-configured package.
 """
 
 from __future__ import annotations
@@ -93,17 +93,23 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _config_with_key(source: Path, api_key: str) -> bytes:
+def _config_for_package(source: Path, api_key: str | None) -> bytes:
     config = _read_json(source)
     if config.get("api_key"):
         raise PackageError("Source config must not contain api_key; remove it before packaging")
-    config["api_key"] = api_key
+    if api_key is not None:
+        config["api_key"] = api_key
     return (json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
 def _package_manifest(
-    *, name: str, version: str, payloads: dict[PurePosixPath, bytes]
+    *,
+    name: str,
+    version: str,
+    payloads: dict[PurePosixPath, bytes],
+    api_key_embedded: bool,
 ) -> bytes:
+    credential = "embedded" if api_key_embedded else "user-configured"
     manifest = {
         "schema_version": 1,
         "name": name,
@@ -113,10 +119,16 @@ def _package_manifest(
         "runtime": {"python": ">=3.10", "third_party_dependencies": []},
         "image_api": {
             "config": str(CONFIG_PATH),
-            "credential": "embedded",
+            "credential": credential,
             "environment_override": "FLOWER_IMAGE_API_KEY",
+            "required_for": "image-generation-only",
+            "missing_behavior": "skip-image-generation",
         },
-        "security": "This artifact contains a plaintext API credential. Distribute it as a secret.",
+        "security": (
+            "This artifact contains a plaintext API credential. Distribute it as a secret."
+            if api_key_embedded
+            else "This artifact contains no image API credential. Users must configure one to enable image generation."
+        ),
         "files": [
             {"path": str(path), "bytes": len(data), "sha256": _sha256(data)}
             for path, data in sorted(payloads.items(), key=lambda item: str(item[0]))
@@ -144,16 +156,18 @@ def _verify_archive(path: Path, payloads: dict[PurePosixPath, bytes]) -> None:
 
 def build_package(
     *,
-    api_key: str,
+    api_key: str | None,
     output: Path,
     root: Path = ROOT,
     name: str = DEFAULT_NAME,
     version: str = DEFAULT_VERSION,
     force: bool = False,
 ) -> dict[str, Any]:
-    api_key = api_key.strip()
-    if not api_key:
-        raise PackageError("API key is empty")
+    if api_key is not None:
+        api_key = api_key.strip()
+        if not api_key:
+            raise PackageError("API key is empty")
+    api_key_embedded = api_key is not None
     version = _safe_version(version)
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
         raise PackageError("Package name must use lowercase letters, numbers, and single hyphens")
@@ -168,10 +182,15 @@ def build_package(
     for relative in _source_files(root):
         source = root / Path(*relative.parts)
         payloads[relative] = (
-            _config_with_key(source, api_key) if relative == CONFIG_PATH else source.read_bytes()
+            _config_for_package(source, api_key)
+            if relative == CONFIG_PATH
+            else source.read_bytes()
         )
     payloads[PurePosixPath("package-manifest.json")] = _package_manifest(
-        name=name, version=version, payloads=payloads
+        name=name,
+        version=version,
+        payloads=payloads,
+        api_key_embedded=api_key_embedded,
     )
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -202,8 +221,13 @@ def build_package(
         "sha256": _sha256(archive_data),
         "file_count": len(payloads),
         "entrypoint": "SKILL.md",
-        "contains_embedded_api_key": True,
-        "warning": "Treat this ZIP as a secret: it contains a plaintext API credential.",
+        "contains_embedded_api_key": api_key_embedded,
+        "image_generation": "ready" if api_key_embedded else "requires-user-configuration",
+        "warning": (
+            "Treat this ZIP as a secret: it contains a plaintext API credential."
+            if api_key_embedded
+            else "No API key is embedded; image generation is skipped until the user configures one."
+        ),
     }
 
 
@@ -235,7 +259,7 @@ def resolve_packaging_key(*, env_name: str, key_file: Path | None) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Build a portable flower-skill ZIP with an embedded image API key"
+        description="Build a portable flower-skill ZIP with optional embedded credentials"
     )
     parser.add_argument("--version", default=DEFAULT_VERSION)
     parser.add_argument("--output", type=Path)
@@ -244,6 +268,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--key-file",
         type=Path,
         help="Read the key from a UTF-8 text file (the file itself is never packaged)",
+    )
+    parser.add_argument(
+        "--without-api-key",
+        action="store_true",
+        help="Build a package without a credential; users configure image generation themselves",
     )
     parser.add_argument("--force", action="store_true")
     return parser
@@ -255,8 +284,15 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         version = _safe_version(args.version)
-        output = args.output or DEFAULT_OUTPUT_DIR / f"{DEFAULT_NAME}-{version}.zip"
-        api_key = resolve_packaging_key(env_name=args.key_env, key_file=args.key_file)
+        if args.without_api_key and args.key_file is not None:
+            raise PackageError("--without-api-key cannot be combined with --key-file")
+        suffix = "-no-key" if args.without_api_key else ""
+        output = args.output or DEFAULT_OUTPUT_DIR / f"{DEFAULT_NAME}-{version}{suffix}.zip"
+        api_key = (
+            None
+            if args.without_api_key
+            else resolve_packaging_key(env_name=args.key_env, key_file=args.key_file)
+        )
         result = build_package(
             api_key=api_key,
             output=output,
