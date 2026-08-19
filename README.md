@@ -15,6 +15,7 @@
 - 中国、日本、韩国、全球现代花礼和少量历史语境；
 - SQLite 结构化查询、FTS5/LIKE 兼容检索、风险规则匹配；
 - JSONL → SQLite 可重复构建和完整性校验。
+- 使用 `gpt-image-2` 为最终推荐生成写实花束效果图。
 
 ## 核心原则
 
@@ -42,7 +43,9 @@ flower-skill/
 │   └── manifest.json                发布完整性
 ├── scripts/
 │   ├── flower_data.py               查询、风险匹配与校验
-│   └── build_database.py            从 JSONL 重建 SQLite
+│   ├── build_database.py            从 JSONL 重建 SQLite
+│   └── generate_bouquet_image.py    调用图像 API 生成效果图
+├── config/image-api.json            无密钥的图像 API 配置
 ├── references/                      决策、工具和数据模型文档
 ├── tests/                            标准库回归测试
 └── agents/openai.yaml               Skill UI 元数据
@@ -57,6 +60,44 @@ python scripts/flower_data.py summary
 python scripts/flower_data.py validate
 python -m unittest discover -s tests -v
 ```
+
+## 图像 API
+
+工程使用已验证的 OpenAI 兼容接口：
+
+```text
+API Base: https://ai.centos.hk
+Endpoint: POST /v1/images/generations
+Model: gpt-image-2
+```
+
+密钥不会写入仓库。使用前在当前进程设置环境变量：
+
+PowerShell：
+
+```powershell
+$env:FLOWER_IMAGE_API_KEY = "your-key"
+```
+
+Bash：
+
+```bash
+export FLOWER_IMAGE_API_KEY="your-key"
+```
+
+验证鉴权和模型：
+
+```bash
+python scripts/generate_bouquet_image.py models
+```
+
+生成图片：
+
+```bash
+python scripts/generate_bouquet_image.py generate --prompt-file bouquet-prompt.txt --out output/imagegen/bouquet.png
+```
+
+Skill 在完整推荐后内部生成 prompt，并通过标准输入调用工具。正常回复不展示该 prompt。每次推荐最多调用一次实际生图，避免意外重复计费。
 
 ## 查询示例
 
@@ -78,11 +119,10 @@ python scripts/flower_data.py risks --regions CN --context-json '{"flower_id":"c
 python scripts/flower_data.py combinations --region CN --component 牡丹 --with-sources
 ```
 
-详细用法见 [工具参考](references/tool-reference.md)，数据字段与维护方法见 [数据模型](references/data-model.md)。
+详细用法见 [工具参考](references/tool-reference.md)、[图像生成](references/image-generation.md) 和 [数据模型](references/data-model.md)。
 
 ## 数据边界
 
 这是一套可用于 Skill 原型和实际推荐的 v0.1 基线，不是全球花俗的穷尽版。尤其需要继续扩展韩国现代送花礼俗、中国地方与少数民族花俗、港台差异、完整宠物毒性、染色及永生花商品语义，以及独立的朵数寓意数据。
 
 花语不是自然科学常量。任何输出都应保留文化区域、证据等级、冲突和场合边界。
-

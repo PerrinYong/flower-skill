@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "api_base": "https://ai.centos.hk",
+  "model": "gpt-image-2",
+  "key_env": "FLOWER_IMAGE_API_KEY",
+  "endpoints": {
+    "models": "/v1/models",
+    "generate": "/v1/images/generations"
+  },
+  "defaults": {
+    "size": "1024x1536",
+    "n": 1,
+    "timeout_seconds": 300,
+    "output_format": "png"
+  }
+}
+

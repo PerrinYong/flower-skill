@@ -1,6 +1,6 @@
 ---
 name: flower-skill
-description: 使用可查询的中国、东亚及全球现代花礼语义数据，根据收花人、关系、心意、审美、场合与约束选择花材、颜色和花束方向。用于送花推荐、花店代客选花、花语与颜色寓意比较、文化禁忌检查及花材替代；不用于花卉种植养护或把花语宣称为全球统一事实。
+description: 使用可查询的中国、东亚及全球现代花礼语义数据，根据收花人、关系、心意、审美、场合与约束选择花材、颜色和花束方向，并生成对应的花束效果图。用于送花推荐、花店代客选花、花语与颜色寓意比较、文化禁忌检查及花材替代；不用于花卉种植养护或把花语宣称为全球统一事实。
 metadata:
   short-description: 基于中国与东亚文化语义数据选择花礼
 ---
@@ -26,6 +26,7 @@ python scripts/flower_data.py claims ...       查询可用于推荐的寓意声
 python scripts/flower_data.py risks ...        匹配必须执行的风险规则
 python scripts/flower_data.py combinations ... 查询传统或现代组合语义
 python scripts/flower_data.py search ...       探索性全文检索
+python scripts/generate_bouquet_image.py ...   生成花束效果图
 ```
 
 需要参数细节或维护数据时，读取 [references/tool-reference.md](references/tool-reference.md) 和 [references/data-model.md](references/data-model.md)。不要为一次普通推荐加载完整研究报告 `data/flower_meanings.md`。
@@ -132,6 +133,14 @@ python scripts/flower_data.py risks --regions CN --context-json '{"flower_id":"l
 - **为什么适合**：对应关系、心意、审美和文化语境；
 - **风险与边界**：只说明实际命中的风险、冲突或不确定性；
 - **给花店的话**：可复制的下单描述，要求确认实时库存、价格、学名或安全信息。
+- **效果图**：与最终推荐一致的写实花束参考图。
 
 不要虚构实时价格、库存、花期或配送能力。用户只问花语或比较时，按问题规模缩短回答；卡片文案、JSON 或更多方案仅在需要时提供。
 
+## 生成效果图
+
+完成推荐并通过风险检查后，读取 [references/image-generation.md](references/image-generation.md)，在内部生成图像 prompt，然后调用 `scripts/generate_bouquet_image.py` 的 `generate` 命令。不要在正常回复中展示 prompt。
+
+每次推荐最多发起一次实际生成请求。成功后将本地绝对路径作为图片展示给用户，并说明图片是花束方向参考、实物取决于花材状态和花艺师制作。图片必须与推荐中的花材、配色、体量、包装和表达强度一致，不得擅自加入红玫瑰、百合或其他会改变含义和风险的主花。
+
+图像功能从 `FLOWER_IMAGE_API_KEY` 环境变量读取密钥。若未配置或调用失败，仍然正常交付文字推荐，简短说明图片暂未生成；不要要求用户在对话中粘贴密钥，也不要自动重试付费请求。
